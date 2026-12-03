@@ -246,7 +246,7 @@ test("API assigns unique increasing IDs to concurrent complaint submissions", as
 });
 
 
-test("SQLite schema upgrades from version 1 to version 4 without losing records", async t => {
+test("SQLite schema upgrades from version 1 to version 5 without losing records", async t => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "civicdesk-schema-migration-"));
   const dataFile = path.join(directory, "civicdesk.sqlite");
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
@@ -263,7 +263,7 @@ test("SQLite schema upgrades from version 1 to version 4 without losing records"
   try {
     const check = new DatabaseSync(dataFile);
     try {
-      assert.equal(check.prepare("PRAGMA user_version").get().user_version, 4);
+      assert.equal(check.prepare("PRAGMA user_version").get().user_version, 5);
       const indexes = check.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").all().map(row => row.name);
       assert.ok(indexes.includes("idx_complaints_status_priority"));
       assert.ok(indexes.includes("idx_complaints_area"));
@@ -576,4 +576,34 @@ test("admins cannot deactivate their own account and remain signed in", async t 
   assert.equal(users.status, 200);
   const admin = (await users.json()).users.find(user => user.id === adminId);
   assert.equal(admin.active, 1);
+});
+
+test("admin audit logs record account and complaint assignment changes and stay admin-only", async t => {
+  const base = await startAuthenticatedServer(t);
+  const adminLogin = await authRequest(base, "/api/auth/login", { email: "admin@example.test", password: "AdminPassword123" });
+  const adminCookie = sessionCookie(adminLogin);
+  const citizenLogin = await authRequest(base, "/api/auth/register", { email: "audit-citizen@example.test", password: "AuditCitizen123" });
+  const citizenCookie = sessionCookie(citizenLogin);
+  const complaint = await authRequest(base, "/api/complaints", { name: "Audit Citizen", area: "Madhapur", department: "Roads", priority: "High" }, citizenCookie);
+  assert.equal(complaint.status, 201);
+
+  const created = await authRequest(base, "/api/users", { email: "audit-officer@example.test", password: "AuditOfficer123", role: "officer" }, adminCookie);
+  assert.equal(created.status, 201);
+  const officerId = (await created.json()).user.id;
+  assert.equal((await authRequest(base, "/api/complaints/1000/assignment", { officerId }, adminCookie, "PATCH")).status, 200);
+  assert.equal((await authRequest(base, "/api/complaints/1000/assignment", { officerId: null }, adminCookie, "PATCH")).status, 200);
+  assert.equal((await authRequest(base, "/api/users/" + officerId + "/active", { active: false }, adminCookie, "PATCH")).status, 200);
+  assert.equal((await authRequest(base, "/api/users/" + officerId + "/active", { active: true }, adminCookie, "PATCH")).status, 200);
+
+  const logsResponse = await fetch(base + "/api/audit-logs", { headers: { cookie: adminCookie } });
+  assert.equal(logsResponse.status, 200);
+  const logs = (await logsResponse.json()).logs;
+  assert.deepEqual(logs.map(log => log.action), [
+    "user.activated", "user.deactivated", "complaint.unassigned", "complaint.assigned", "user.created"
+  ]);
+  assert.ok(logs.every(log => log.actorEmail === "admin@example.test" && log.createdAt && log.targetId));
+  assert.equal(logs.find(log => log.action === "user.created").details.email, "audit-officer@example.test");
+  assert.equal(JSON.stringify(logs).includes("AuditOfficer123"), false);
+  assert.equal((await fetch(base + "/api/audit-logs", { headers: { cookie: citizenCookie } })).status, 403);
+  assert.equal((await fetch(base + "/api/audit-logs")).status, 401);
 });
