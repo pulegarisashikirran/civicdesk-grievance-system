@@ -108,6 +108,29 @@ body:not(.dev) .bar.s,.bar.t{grid-template-columns:1fr auto}
   </div>
 </section>
 
+<section class="account-wrap" id="adminPanel" aria-label="Administrator management" hidden>
+  <div class="card">
+    <h2>Administrator workspace</h2><p class="sub">Manage staff accounts and route complaints to active officers.</p>
+    <div class="stats-grid" style="margin-bottom:18px">
+      <article class="stat"><div class="stat-label">REGISTERED USERS</div><div class="stat-value" id="adminUserCount">0</div></article>
+      <article class="stat"><div class="stat-label">ACTIVE OFFICERS</div><div class="stat-value" id="adminOfficerCount">0</div></article>
+    </div>
+    <h3>Create officer account</h3>
+    <form id="officerForm" class="account-form" style="grid-template-columns:1fr 1fr auto">
+      <div><label for="officerEmail">Officer email</label><input id="officerEmail" type="email" maxlength="254" autocomplete="off" required></div>
+      <div><label for="officerPassword">Temporary password</label><input id="officerPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></div>
+      <button type="submit">Create officer</button>
+    </form>
+    <p class="note">Password must be 12–128 characters and include lowercase, uppercase and a number. Share it securely with the officer.</p>
+    <h3 style="margin-top:22px">User accounts</h3>
+    <div class="wrap"><table><thead><tr><th>ID</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead><tbody id="adminUsers"></tbody></table></div>
+    <h3 style="margin-top:22px">Assign complaints</h3>
+    <div class="wrap"><table><thead><tr><th>Complaint</th><th>Department</th><th>Status</th><th>Assigned officer</th><th>Action</th></tr></thead><tbody id="adminAssignments"></tbody></table></div>
+    <p class="note" id="adminNote" role="status" aria-live="polite"></p>
+    <div class="row"><button id="adminRefresh" class="alt" type="button">Refresh management data</button></div>
+  </div>
+</section>
+
 <main id="main-content">
 <div class="rail" id="desk">
   <section class="card">
@@ -644,6 +667,8 @@ function updateAccountUI() {
   $("accountIdentity").textContent = signedIn ? apiUser.email + " · " + apiUser.role : "";
   $("accountForm").hidden = signedIn;
   $("accountSigned").hidden = !signedIn;
+  $("adminPanel").hidden = !(apiMode && apiUser?.role === "admin");
+  if (apiMode && apiUser?.role === "admin") loadAdminWorkspace().catch(error => setAdminNote("Could not load management data: " + error.message));
   const role = apiMode && apiUser ? apiUser.role : null;
   $("bFile").hidden = role === "officer";
   $("bNext").hidden = role === "citizen" || role === "officer";
@@ -663,6 +688,69 @@ async function apiRequest(path, options = {}) {
   if (!response.ok) throw new Error(payload.error || `HTTP ${response.status}`);
   return payload;
 }
+
+function setAdminNote(message) { $("adminNote").textContent = message || ""; }
+function safeText(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+}
+let adminUsersCache = [];
+let adminComplaintsCache = [];
+async function loadAdminWorkspace() {
+  if (!apiMode || apiUser?.role !== "admin") return;
+  const [userResult, complaintResult] = await Promise.all([apiRequest("/api/users"), apiRequest("/api/complaints")]);
+  adminUsersCache = Array.isArray(userResult.users) ? userResult.users : [];
+  adminComplaintsCache = Array.isArray(complaintResult.complaints) ? complaintResult.complaints : [];
+  $("adminUserCount").textContent = String(adminUsersCache.length);
+  $("adminOfficerCount").textContent = String(adminUsersCache.filter(user => user.role === "officer" && user.active).length);
+  $("adminUsers").innerHTML = adminUsersCache.map(user => {
+    const self = Number(user.id) === Number(apiUser.id);
+    return '<tr><td>' + safeText(user.id) + '</td><td>' + safeText(user.email) + '</td><td>' + safeText(user.role) +
+      '</td><td>' + (user.active ? "Active" : "Inactive") + '</td><td><button type="button" class="alt admin-toggle" data-user-id="' +
+      safeText(user.id) + '" data-active="' + (user.active ? "false" : "true") + '"' + (self ? " disabled" : "") + '>' +
+      (user.active ? "Deactivate" : "Activate") + '</button></td></tr>';
+  }).join("") || '<tr><td colspan="5">No user accounts found.</td></tr>';
+  const activeOfficers = adminUsersCache.filter(user => user.role === "officer" && user.active);
+  $("adminAssignments").innerHTML = adminComplaintsCache.map(item => {
+    const options = '<option value="">Unassigned</option>' + activeOfficers.map(officer =>
+      '<option value="' + safeText(officer.id) + '"' + (Number(item.assignedTo) === Number(officer.id) ? " selected" : "") + '>' +
+      safeText(officer.email) + '</option>').join("");
+    return '<tr><td>#' + safeText(item.id) + '</td><td>' + safeText(item.department) + '</td><td>' +
+      safeText(item.status) + '</td><td><select class="admin-assignee" data-complaint-id="' + safeText(item.id) + '">' + options +
+      '</select></td><td><button type="button" class="admin-assign" data-complaint-id="' + safeText(item.id) + '">Save</button></td></tr>';
+  }).join("") || '<tr><td colspan="5">No complaints available.</td></tr>';
+  setAdminNote("Management data refreshed.");
+}
+async function createOfficer(event) {
+  event.preventDefault();
+  const email = $("officerEmail").value.trim(), password = $("officerPassword").value;
+  try {
+    await apiRequest("/api/users", { method: "POST", body: { email, password, role: "officer" } });
+    $("officerForm").reset();
+    await loadAdminWorkspace();
+    setAdminNote("Officer account created. Share the temporary password securely.");
+  } catch (error) { setAdminNote("Could not create officer: " + error.message); }
+}
+async function updateUserAccess(button) {
+  const id = Number(button.dataset.userId), active = button.dataset.active === "true";
+  if (!Number.isSafeInteger(id) || !id) return;
+  if (!confirm((active ? "Activate" : "Deactivate") + " this account?")) return;
+  try {
+    await apiRequest("/api/users/" + id + "/active", { method: "PATCH", body: { active } });
+    await loadAdminWorkspace(); setAdminNote("User access updated.");
+  } catch (error) { setAdminNote("Could not update account: " + error.message); }
+}
+async function saveComplaintAssignment(button) {
+  const id = Number(button.dataset.complaintId);
+  const select = Array.from(document.querySelectorAll(".admin-assignee")).find(item => Number(item.dataset.complaintId) === id);
+  if (!Number.isSafeInteger(id) || !select) return;
+  const officerId = select.value ? Number(select.value) : null;
+  try {
+    await apiRequest("/api/complaints/" + id + "/assignment", { method: "PATCH", body: { officerId } });
+    await loadAdminWorkspace();
+    setAdminNote(officerId === null ? "Complaint #" + id + " is unassigned." : "Complaint #" + id + " assigned successfully.");
+  } catch (error) { setAdminNote("Could not assign complaint: " + error.message); }
+}
+
 function apiDateDay(value) {
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) throw new Error("API returned an invalid date.");
@@ -769,6 +857,10 @@ $("bConnect").onclick = toggleApiConnection;
 $("accountMode").onchange = () => { $("accountSubmit").textContent = $("accountMode").value === "register" ? "Create account" : "Sign in"; $("accountPassword").autocomplete = $("accountMode").value === "register" ? "new-password" : "current-password"; };
 $("accountForm").addEventListener("submit", submitAccount);
 $("accountLogout").onclick = signOutAccount;
+$("officerForm").addEventListener("submit", createOfficer);
+$("adminRefresh").onclick = () => loadAdminWorkspace().catch(error => setAdminNote(error.message));
+$("adminUsers").addEventListener("click", event => { const button = event.target.closest(".admin-toggle"); if (button) updateUserAccess(button); });
+$("adminAssignments").addEventListener("click", event => { const button = event.target.closest(".admin-assign"); if (button) saveComplaintAssignment(button); });
 $("bFile").onclick = fileComplaint; $("bNext").onclick = processNext; $("bUpd").onclick = updateStatus;
 $("bUndo").onclick = undoLast; $("bTrack").onclick = history;
 $("tid").addEventListener("keydown", e => { if (e.key === "Enter") history(); });
