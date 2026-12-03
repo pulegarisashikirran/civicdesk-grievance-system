@@ -96,7 +96,7 @@ class ComplaintStore {
 
   static applyMigrations(database) {
     const currentVersion = database.prepare("PRAGMA user_version").get().user_version;
-    const latestVersion = 4;
+    const latestVersion = 5;
     if (currentVersion > latestVersion) {
       throw new Error("Database schema version " + currentVersion + " is newer than this CivicDesk version supports.");
     }
@@ -210,6 +210,31 @@ class ComplaintStore {
         throw error;
       }
     }
+
+    if (currentVersion < 5) {
+      database.exec("BEGIN IMMEDIATE");
+      try {
+        database.exec(`
+          CREATE TABLE IF NOT EXISTS audit_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            actor_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            actor_email TEXT NOT NULL,
+            action TEXT NOT NULL CHECK(action IN ('user.created','user.activated','user.deactivated','complaint.assigned','complaint.unassigned')),
+            target_type TEXT NOT NULL CHECK(target_type IN ('user','complaint')),
+            target_id INTEGER NOT NULL,
+            details TEXT NOT NULL DEFAULT '{}',
+            created_at TEXT NOT NULL
+          );
+          CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(id DESC);
+          PRAGMA user_version = 5;
+        `);
+        database.exec("COMMIT");
+      } catch (error) {
+        database.exec("ROLLBACK");
+        throw error;
+      }
+    }
+
   }
 
   static async migrateLegacyJson(database, legacyDataFile) {
