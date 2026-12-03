@@ -547,3 +547,33 @@ test("logout revokes sessions and admins can deactivate accounts", async t => {
   assert.equal(logout.status, 200);
   assert.equal((await fetch(base + "/api/auth/me", { headers: { cookie: adminCookie } })).status, 401);
 });
+
+
+test("admins cannot deactivate their own account and remain signed in", async t => {
+  const base = await startAuthenticatedServer(t);
+  const login = await authRequest(base, "/api/auth/login", {
+    email: "admin@example.test",
+    password: "AdminPassword123"
+  });
+  assert.equal(login.status, 200);
+  const adminCookie = sessionCookie(login);
+  const meBefore = await fetch(base + "/api/auth/me", { headers: { cookie: adminCookie } });
+  const adminId = (await meBefore.json()).user.id;
+
+  const deactivateSelf = await authRequest(
+    base,
+    "/api/users/" + adminId + "/active",
+    { active: false },
+    adminCookie,
+    "PATCH"
+  );
+  assert.equal(deactivateSelf.status, 409);
+  assert.match((await deactivateSelf.json()).error, /cannot deactivate their own account/i);
+
+  const meAfter = await fetch(base + "/api/auth/me", { headers: { cookie: adminCookie } });
+  assert.equal(meAfter.status, 200);
+  const users = await fetch(base + "/api/users", { headers: { cookie: adminCookie } });
+  assert.equal(users.status, 200);
+  const admin = (await users.json()).users.find(user => user.id === adminId);
+  assert.equal(admin.active, 1);
+});
