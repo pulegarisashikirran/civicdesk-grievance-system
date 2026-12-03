@@ -117,6 +117,14 @@ async function createApiServer(options = {}) {
       const requireUser = () => { if (options.authRequired === false) return { id: 0, role: "admin", email: "test-mode@localhost" }; if (!currentUser) throw new StoreError(401, "Please sign in to continue."); return currentUser; };
       const requireRole = (...roles) => { if (options.authRequired === false) return { id: 0, role: "admin" }; const user = requireUser(); if (!roles.includes(user.role)) throw new StoreError(403, "Your account does not have permission to perform this action."); return user; };
       const sessionCookie = token => "civicdesk_session=" + token + "; HttpOnly; SameSite=Strict; Path=/; Max-Age=" + Math.floor(SESSION_MS / 1000);
+      const recordAudit = (actor, action, targetType, targetId, details = {}) => {
+        store.database.prepare(`INSERT INTO audit_logs
+          (actor_user_id, actor_email, action, target_type, target_id, details, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?)`).run(
+          actor.id || null, actor.email || "test-mode@localhost", action, targetType,
+          targetId, JSON.stringify(details), new Date().toISOString()
+        );
+      };
 
       if (request.method === "POST" || request.method === "PATCH") {
         const now = Date.now();
@@ -174,11 +182,24 @@ async function createApiServer(options = {}) {
         requireRole("admin");
         return sendJson(response, 200, { users: auth.listUsers() });
       }
-      if (request.method === "POST" && pathname === "/api/users") {
+      if (request.method === "GET" && pathname === "/api/audit-logs") {
         requireRole("admin");
+        const logs = store.database.prepare(`
+          SELECT id, actor_user_id AS actorUserId, actor_email AS actorEmail,
+            action, target_type AS targetType, target_id AS targetId,
+            details, created_at AS createdAt
+          FROM audit_logs ORDER BY id DESC LIMIT 100
+        `).all().map(log => ({ ...log, details: JSON.parse(log.details) }));
+        return sendJson(response, 200, { logs });
+      }
+
+      if (request.method === "POST" && pathname === "/api/users") {
+        const admin = requireRole("admin");
         const body = await readJson(request);
         if (Object.keys(body).some(key => !["email", "password", "role"].includes(key)) || !["officer", "admin"].includes(body.role)) throw new StoreError(400, "Admins may create officer or admin accounts using email, password and role.");
-        return sendJson(response, 201, { user: auth.createUser(body) });
+        const user = auth.createUser(body);
+        recordAudit(admin, "user.created", "user", user.id, { email: user.email, role: user.role });
+        return sendJson(response, 201, { user });
       }
       const userMatch = pathname.match(/^\/api\/users\/(\d+)\/active$/);
       if (request.method === "PATCH" && userMatch) {
@@ -189,7 +210,9 @@ async function createApiServer(options = {}) {
         if (!body.active && targetUserId === admin.id) {
           throw new StoreError(409, "Admins cannot deactivate their own account.");
         }
+        const target = store.database.prepare("SELECT email FROM users WHERE id=?").get(targetUserId);
         auth.setUserActive(targetUserId, body.active);
+        recordAudit(admin, body.active ? "user.activated" : "user.deactivated", "user", targetUserId, { email: target?.email || "", active: body.active });
         return sendJson(response, 200, { message: "User access updated." });
       }
       if (request.method === "GET" && pathname === "/api/complaints") {
@@ -224,6 +247,7 @@ async function createApiServer(options = {}) {
           if (!officer) throw new StoreError(400, "Choose an active officer account.");
         }
         store.database.prepare("UPDATE complaints SET assigned_to=? WHERE id=?").run(body.officerId, id);
+        recordAudit(requireRole("admin"), body.officerId === null ? "complaint.unassigned" : "complaint.assigned", "complaint", id, { officerId: body.officerId, officerEmail: officer?.email || null });
         return sendJson(response, 200, { complaint: store.find(id), assignedOfficer: officer });
       }
       const match = pathname.match(/^\/api\/complaints\/(\d+)(?:\/status)?$/);
