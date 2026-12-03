@@ -182,10 +182,14 @@ async function createApiServer(options = {}) {
       }
       const userMatch = pathname.match(/^\/api\/users\/(\d+)\/active$/);
       if (request.method === "PATCH" && userMatch) {
-        requireRole("admin");
+        const admin = requireRole("admin");
         const body = await readJson(request);
         if (typeof body.active !== "boolean" || Object.keys(body).length !== 1) throw new StoreError(400, "Provide only a boolean active field.");
-        auth.setUserActive(Number(userMatch[1]), body.active);
+        const targetUserId = Number(userMatch[1]);
+        if (!body.active && targetUserId === admin.id) {
+          throw new StoreError(409, "Admins cannot deactivate their own account.");
+        }
+        auth.setUserActive(targetUserId, body.active);
         return sendJson(response, 200, { message: "User access updated." });
       }
       if (request.method === "GET" && pathname === "/api/complaints") {
