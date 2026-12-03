@@ -40,7 +40,7 @@ Enter the existing administrator email, then enter and confirm a new password wh
 
 The API requires a signed-in session for complaint and account-management routes. Public registration creates **citizen** accounts only. Passwords are salted and hashed with Node.js `crypto.scrypt`; plaintext passwords are never stored. Login creates a random session token whose SHA-256 hash is stored in SQLite. The browser receives the token in an `HttpOnly`, `SameSite=Strict` cookie with an eight-hour lifetime. Logout revokes the server-side session. Deactivating a user revokes all of that user's sessions.
 
-On first startup, configure the initial administrator using `CIVICDESK_ADMIN_EMAIL` and `CIVICDESK_ADMIN_PASSWORD` as shown above. The bootstrap creates an administrator only when no administrator account exists. Keep these credentials private and use a strong unique password. Administrators can create officer/admin accounts and deactivate accounts through the user-management routes. Public registration cannot select a role.
+On first startup, configure the initial administrator using `CIVICDESK_ADMIN_EMAIL` and `CIVICDESK_ADMIN_PASSWORD` as shown above. The bootstrap creates an administrator only when no administrator account exists. Keep these credentials private and use a strong unique password. Administrators can create officer/admin accounts and deactivate accounts through the user-management routes. Account creation, account activation/deactivation, and complaint assignment/unassignment are recorded in the audit log. Only administrators can read the latest 100 entries; password values and session tokens are never recorded. Public registration cannot select a role.
 
 | Role | Permissions |
 |---|---|
@@ -48,7 +48,7 @@ On first startup, configure the initial administrator using `CIVICDESK_ADMIN_EMA
 | Officer | View and advance only complaints assigned to their account. Cannot manage users or other officers' complaints. |
 | Admin | View all complaints, file complaints, manage users and create staff accounts. |
 
-The schema adds `users`, `user_sessions`, `complaint_owners` and a nullable `complaints.assigned_to` officer reference. Existing complaints remain unassigned after migration; citizens cannot view them, officers see only their assigned complaints, and admins can view all complaints and assign/unassign officers. When opened from the local API server (`http://127.0.0.1:4174/`), the dashboard shows an account panel for citizen registration, sign-in and sign-out. A valid session is restored after refresh. The GitHub Pages demo continues to use browser storage and does not expose the local API account panel.
+The schema adds `users`, `user_sessions`, `complaint_owners`, a nullable `complaints.assigned_to` officer reference, and `audit_logs` for administrator activity. Existing complaints remain unassigned after migration; citizens cannot view them, officers see only their assigned complaints, and admins can view all complaints and assign/unassign officers. When opened from the local API server (`http://127.0.0.1:4174/`), the dashboard shows an account panel for citizen registration, sign-in and sign-out. A valid session is restored after refresh. The GitHub Pages demo continues to use browser storage and does not expose the local API account panel.
 
 ## Authentication endpoints
 
@@ -59,6 +59,7 @@ The schema adds `users`, `user_sessions`, `complaint_owners` and a nullable `com
 | POST | `/api/auth/logout` | Revoke current session |
 | GET | `/api/auth/me` | Return current account |
 | GET | `/api/users` | Admin: list accounts |
+| GET | `/api/audit-logs` | Admin: retrieve the latest 100 administrative actions |
 | POST | `/api/users` | Admin: create officer/admin account |
 | PATCH | `/api/users/:id/active` | Admin: activate/deactivate account |
 | PATCH | `/api/complaints/:id/assignment` | Admin: assign an active officer or pass `null` to unassign |
@@ -130,7 +131,7 @@ These measures are defense-in-depth for a local educational service, not a subst
 
 ## Database maintenance: migrations, backup and restore
 
-CivicDesk tracks its SQLite schema with `PRAGMA user_version`. New databases are created at schema version 1 and migrated transactionally through version 4: version 2 adds complaint indexes, version 3 adds users/sessions/citizen ownership, and version 4 adds officer assignment. Databases with a newer unsupported schema version are rejected rather than silently downgraded.
+CivicDesk tracks its SQLite schema with `PRAGMA user_version`. New databases are created at schema version 1 and migrated transactionally through version 5: version 2 adds complaint indexes, version 3 adds users/sessions/citizen ownership, version 4 adds officer assignment, and version 5 adds administrator audit logs. Databases with a newer unsupported schema version are rejected rather than silently downgraded.
 
 Run maintenance commands from the repository root. Stop the API server before restoring:
 
