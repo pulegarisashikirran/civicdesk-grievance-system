@@ -126,6 +126,9 @@ body:not(.dev) .bar.s,.bar.t{grid-template-columns:1fr auto}
     <div class="wrap"><table><thead><tr><th>ID</th><th>Email</th><th>Role</th><th>Status</th><th>Action</th></tr></thead><tbody id="adminUsers"></tbody></table></div>
     <h3 style="margin-top:22px">Assign complaints</h3>
     <div class="wrap"><table><thead><tr><th>Complaint</th><th>Department</th><th>Status</th><th>Assigned officer</th><th>Action</th></tr></thead><tbody id="adminAssignments"></tbody></table></div>
+    <h3 style="margin-top:22px">Administrative audit log</h3>
+    <p class="note">Latest 100 account and complaint assignment actions. Passwords and session tokens are never stored here.</p>
+    <div class="wrap"><table><thead><tr><th>When</th><th>Performed by</th><th>Action</th><th>Target</th><th>Details</th></tr></thead><tbody id="adminAuditLogs"></tbody></table></div>
     <p class="note" id="adminNote" role="status" aria-live="polite"></p>
     <div class="row"><button id="adminRefresh" class="alt" type="button">Refresh management data</button></div>
   </div>
@@ -697,9 +700,16 @@ let adminUsersCache = [];
 let adminComplaintsCache = [];
 async function loadAdminWorkspace() {
   if (!apiMode || apiUser?.role !== "admin") return;
-  const [userResult, complaintResult] = await Promise.all([apiRequest("/api/users"), apiRequest("/api/complaints")]);
+  const [userResult, complaintResult, auditResult] = await Promise.all([apiRequest("/api/users"), apiRequest("/api/complaints"), apiRequest("/api/audit-logs")]);
   adminUsersCache = Array.isArray(userResult.users) ? userResult.users : [];
   adminComplaintsCache = Array.isArray(complaintResult.complaints) ? complaintResult.complaints : [];
+  const auditLabels = { "user.created": "Created user", "user.activated": "Activated user", "user.deactivated": "Deactivated user", "complaint.assigned": "Assigned complaint", "complaint.unassigned": "Unassigned complaint" };
+  $("adminAuditLogs").innerHTML = (Array.isArray(auditResult.logs) ? auditResult.logs : []).map(log => {
+    const target = log.targetType === "complaint" ? "Complaint #" + log.targetId : "User #" + log.targetId;
+    const detail = log.details?.email || log.details?.officerEmail || "";
+    const when = new Date(log.createdAt).toLocaleString();
+    return '<tr><td>' + safeText(when) + '</td><td>' + safeText(log.actorEmail) + '</td><td>' + safeText(auditLabels[log.action] || log.action) + '</td><td>' + safeText(target) + '</td><td>' + safeText(detail) + '</td></tr>';
+  }).join("") || '<tr><td colspan="5">No administrative actions recorded yet.</td></tr>';
   $("adminUserCount").textContent = String(adminUsersCache.length);
   $("adminOfficerCount").textContent = String(adminUsersCache.filter(user => user.role === "officer" && user.active).length);
   $("adminUsers").innerHTML = adminUsersCache.map(user => {
