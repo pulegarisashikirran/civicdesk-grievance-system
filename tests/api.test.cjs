@@ -285,7 +285,7 @@ test("SQLite schema upgrades from version 1 to version 6 without losing records"
   initial.close();
 
   const oldDatabase = new DatabaseSync(dataFile);
-  oldDatabase.exec("DROP INDEX IF EXISTS idx_complaints_status_priority; DROP INDEX IF EXISTS idx_complaints_area; PRAGMA user_version = 1;");
+  oldDatabase.exec("DROP INDEX IF EXISTS idx_complaints_status_priority; DROP INDEX IF EXISTS idx_complaints_area; ALTER TABLE complaint_history DROP COLUMN actor_user_id; ALTER TABLE complaint_history DROP COLUMN actor_email; PRAGMA user_version = 1;");
   oldDatabase.close();
 
   const upgraded = await ComplaintStore.open(dataFile);
