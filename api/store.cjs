@@ -61,11 +61,11 @@ class ComplaintStore {
       "INSERT INTO complaints (id, name, area, department, priority, status, remarks, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
     );
     this.insertHistory = database.prepare(
-      "INSERT INTO complaint_history (complaint_id, sequence, status, remarks, at) VALUES (?, ?, ?, ?, ?)"
+      "INSERT INTO complaint_history (complaint_id, sequence, status, remarks, at, actor_user_id, actor_email) VALUES (?, ?, ?, ?, ?, ?, ?)"
     );
     this.selectComplaint = database.prepare("SELECT * FROM complaints WHERE id = ?");
     this.selectHistory = database.prepare(
-      "SELECT status, remarks, at FROM complaint_history WHERE complaint_id = ? ORDER BY sequence"
+      "SELECT status, remarks, at, actor_user_id AS actorUserId, actor_email AS actorEmail FROM complaint_history WHERE complaint_id = ? ORDER BY sequence"
     );
   }
 
@@ -96,7 +96,7 @@ class ComplaintStore {
 
   static applyMigrations(database) {
     const currentVersion = database.prepare("PRAGMA user_version").get().user_version;
-    const latestVersion = 5;
+    const latestVersion = 6;
     if (currentVersion > latestVersion) {
       throw new Error("Database schema version " + currentVersion + " is newer than this CivicDesk version supports.");
     }
@@ -235,6 +235,21 @@ class ComplaintStore {
       }
     }
 
+    if (currentVersion < 6) {
+      database.exec("BEGIN IMMEDIATE");
+      try {
+        database.exec(`
+          ALTER TABLE complaint_history ADD COLUMN actor_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL;
+          ALTER TABLE complaint_history ADD COLUMN actor_email TEXT NOT NULL DEFAULT '';
+          PRAGMA user_version = 6;
+        `);
+        database.exec("COMMIT");
+      } catch (error) {
+        database.exec("ROLLBACK");
+        throw error;
+      }
+    }
+
   }
 
   static async migrateLegacyJson(database, legacyDataFile) {
@@ -295,14 +310,14 @@ class ComplaintStore {
       priority: row.priority, status: row.status, remarks: row.remarks,
       createdAt: row.created_at, updatedAt: row.updated_at,
       assignedTo: row.assigned_to ?? null,
-      history: history.map(entry => ({ status: entry.status, remarks: entry.remarks, at: entry.at }))
+      history: history.map(entry => ({ status: entry.status, remarks: entry.remarks, at: entry.at, actorUserId: entry.actorUserId ?? null, actorEmail: entry.actorEmail || "" }))
     };
   }
 
   list() {
     const rows = this.database.prepare("SELECT * FROM complaints ORDER BY id").all();
     const histories = this.database.prepare(
-      "SELECT complaint_id, status, remarks, at FROM complaint_history ORDER BY complaint_id, sequence"
+      "SELECT complaint_id, status, remarks, at, actor_user_id AS actorUserId, actor_email AS actorEmail FROM complaint_history ORDER BY complaint_id, sequence"
     ).all();
     const byId = new Map();
     for (const entry of histories) {
@@ -316,7 +331,7 @@ class ComplaintStore {
     return this.buildRecord(this.selectComplaint.get(id));
   }
 
-  create(input) {
+  create(input, actor = null) {
     const problem = validateNewComplaint(input);
     if (problem) throw new StoreError(400, problem);
     this.database.exec("BEGIN IMMEDIATE");
@@ -325,7 +340,7 @@ class ComplaintStore {
       const now = new Date().toISOString();
       this.insertComplaint.run(nextId, input.name.trim(), input.area.trim(),
         input.department, input.priority, "Filed", "", now, now);
-      this.insertHistory.run(nextId, 0, "Filed", "Complaint registered", now);
+      this.insertHistory.run(nextId, 0, "Filed", "Complaint registered", now, actor?.id || null, actor?.email || "");
       this.database.prepare("UPDATE app_metadata SET value = ? WHERE key = 'next_id'").run(nextId + 1);
       this.database.exec("COMMIT");
       return this.find(nextId);
@@ -336,7 +351,7 @@ class ComplaintStore {
     }
   }
 
-  updateStatus(id, input) {
+  updateStatus(id, input, actor = null) {
     if (!input || typeof input !== "object" || Array.isArray(input)) {
       throw new StoreError(400, "Request body must be a JSON object.");
     }
@@ -362,7 +377,7 @@ class ComplaintStore {
       const sequence = this.database.prepare(
         "SELECT COALESCE(MAX(sequence), -1) + 1 AS next_sequence FROM complaint_history WHERE complaint_id = ?"
       ).get(id).next_sequence;
-      this.insertHistory.run(id, sequence, expected, remarks, now);
+      this.insertHistory.run(id, sequence, expected, remarks, now, actor?.id || null, actor?.email || "");
       this.database.exec("COMMIT");
       return this.find(id);
     } catch (error) {
