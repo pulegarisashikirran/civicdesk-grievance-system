@@ -129,6 +129,7 @@ test("admin workspace creates staff, assigns complaints and records timeline act
 
   const complaintId = await page.locator("#cid").inputValue();
   expect(complaintId).toMatch(/^\\d{4,}$/);
+  await page.locator("#adminRefresh").click();
   await expect(page.locator("#adminAssignments")).toContainText(complaintId);
 
   const assignee = page.locator('.admin-assignee[data-complaint-id="' + complaintId + '"]');
