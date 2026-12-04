@@ -247,11 +247,11 @@ function validateComplaintFields(name, area, dept, priority) {
 }
 
 /* ---------- singly linked list: status history of one complaint ---------- */
-class SNode { constructor(s, r, d) { this.status = s; this.remarks = r; this.day = d; this.next = null; } }
+class SNode { constructor(s, r, d, actor = "") { this.status = s; this.remarks = r; this.day = d; this.actor = actor; this.next = null; } }
 class StatusList {
   constructor() { this.head = this.tail = null; this.size = 0; }
-  append(s, r, d) {                         // O(1) thanks to the tail pointer
-    const n = new SNode(s, r, d);
+  append(s, r, d, actor = "") {            // O(1) thanks to the tail pointer
+    const n = new SNode(s, r, d, actor);
     if (!this.head) this.head = this.tail = n; else { this.tail.next = n; this.tail = n; }
     this.size++;
   }
@@ -538,7 +538,7 @@ function history() {
   const id = parseId($("tid").value), c = Number.isNaN(id) ? null : sys.bst.search(id);
   if (!c) return toast("Complaint not found. Enter a valid ID.");
   $("hist").innerHTML = `<p class="note" style="margin-top:0">Complaint ${c.id} for ${esc(c.name)}, ${esc(c.dept)}, ${esc(c.area)}</p><ol class="h">` +
-    c.history.toArray().map(n => `<li><b>${ST[n.status]}</b> on ${fmt(n.day)}${n.remarks ? ", " + esc(n.remarks) : ""}</li>`).join("") + "</ol>";
+    c.history.toArray().map(n => `<li><b>${ST[n.status]}</b> on ${fmt(n.day)}${n.actor ? " · by " + esc(n.actor) : ""}${n.remarks ? ", " + esc(n.remarks) : ""}</li>`).join("") + "</ol>";
 }
 function search() {
   const dev = document.body.classList.contains("dev"), q = $("q").value.trim(), mode = dev ? $("sm").value : (/^\d+$/.test(q) ? "bst" : "any");
@@ -772,10 +772,11 @@ function fromApiComplaint(item) {
   const firstDay = apiDateDay(item.createdAt);
   const c = new Complaint(item.id, item.name, item.area, item.department, pri, firstDay);
   c.history.head.remarks = item.history[0].remarks || "Complaint registered";
+  c.history.head.actor = item.history[0].actorEmail || "";
   for (const entry of item.history.slice(1)) {
     const status = ST.indexOf(entry.status);
     if (status < 1 || status > 3) throw new Error("API returned an invalid status history.");
-    c.history.append(status, entry.remarks || "", apiDateDay(entry.at));
+    c.history.append(status, entry.remarks || "", apiDateDay(entry.at), entry.actorEmail || "");
   }
   return c;
 }
