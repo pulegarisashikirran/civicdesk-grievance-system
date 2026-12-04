@@ -239,7 +239,7 @@ class ComplaintStore {
       database.exec("BEGIN IMMEDIATE");
       try {
         database.exec(`
-          ALTER TABLE complaint_history ADD COLUMN actor_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL;
+          ALTER TABLE complaint_history ADD COLUMN actor_user_id INTEGER;
           ALTER TABLE complaint_history ADD COLUMN actor_email TEXT NOT NULL DEFAULT '';
           PRAGMA user_version = 6;
         `);
