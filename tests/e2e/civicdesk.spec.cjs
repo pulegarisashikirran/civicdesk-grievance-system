@@ -105,3 +105,49 @@ test("registers a citizen, connects the authenticated dashboard and persists own
   expect(saved.name).toBe("API E2E Citizen");
   expect(saved.status).toBe("Filed");
 });
+
+
+test("admin workspace creates staff, assigns complaints and records timeline actors", async ({ page }) => {
+  await page.locator("#accountEmail").fill("admin-e2e@example.test");
+  await page.locator("#accountPassword").fill("E2eAdminPass123");
+  await page.locator("#accountSubmit").click();
+
+  await expect(page.locator("#accountIdentity")).toContainText("admin-e2e@example.test");
+  await expect(page.locator("#adminPanel")).toBeVisible();
+  await expect(page.locator("#adminUsers")).toContainText("admin-e2e@example.test");
+
+  await page.locator("#officerEmail").fill("officer-e2e@example.test");
+  await page.locator("#officerPassword").fill("OfficerE2ePass123");
+  await page.locator("#officerForm button[type='submit']").click();
+  await expect(page.locator("#adminUsers")).toContainText("officer-e2e@example.test");
+
+  await page.locator("#nm").fill("Admin E2E Citizen");
+  await page.locator("#ar").fill("Browser Test Area");
+  await page.locator("#dp").selectOption({ label: "Water Supply" });
+  await page.locator("#pr").selectOption("2");
+  await page.locator("#bFile").click();
+
+  const complaintId = await page.locator("#cid").inputValue();
+  expect(complaintId).toMatch(/^\\d{4,}$/);
+  await expect(page.locator("#adminAssignments")).toContainText(complaintId);
+
+  const assignee = page.locator('.admin-assignee[data-complaint-id="' + complaintId + '"]');
+  await assignee.selectOption({ label: "officer-e2e@example.test" });
+  await page.locator('.admin-assign[data-complaint-id="' + complaintId + '"]').click();
+  await expect(page.locator("#adminNote")).toContainText("assigned successfully");
+
+  await page.locator("#bNext").click();
+  await expect(page.locator("#cid")).toHaveValue(complaintId);
+  await page.locator("#to").selectOption("2");
+  await page.locator("#bUpd").click();
+
+  const response = await page.request.get("/api/complaints/" + complaintId);
+  expect(response.ok()).toBeTruthy();
+  const complaint = await response.json();
+  expect(complaint.history.map(entry => entry.status)).toEqual(["Filed", "Assigned", "In Progress"]);
+  expect(complaint.history.map(entry => entry.actorEmail)).toEqual([
+    "admin-e2e@example.test",
+    "admin-e2e@example.test",
+    "admin-e2e@example.test"
+  ]);
+});
