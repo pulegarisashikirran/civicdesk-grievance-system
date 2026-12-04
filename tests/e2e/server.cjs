@@ -7,7 +7,10 @@ const { createApiServer } = require("../../api/server.cjs");
 
 async function main() {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "civicdesk-e2e-"));
-  const server = await createApiServer({ dataFile: path.join(directory, "civicdesk.sqlite") });
+  const server = await createApiServer({
+    dataFile: path.join(directory, "civicdesk.sqlite"),
+    bootstrapAdmin: { email: "admin-e2e@example.test", password: "E2eAdminPass123" }
+  });
   const port = Number(process.env.PORT || 4173);
 
   server.listen(port, "127.0.0.1", () => {
