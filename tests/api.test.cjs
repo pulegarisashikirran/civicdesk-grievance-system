@@ -196,6 +196,35 @@ test("API stores complaints and status history in SQLite tables", async t => {
   }
 });
 
+test("complaint status timeline records the authenticated actor for filing and status changes", async t => {
+  const base = await startAuthenticatedServer(t);
+  const citizenLogin = await authRequest(base, "/api/auth/register", {
+    email: "timeline-citizen@example.test", password: "TimelineCitizen123"
+  });
+  const citizenCookie = sessionCookie(citizenLogin);
+  const created = await authRequest(base, "/api/complaints", {
+    name: "Timeline Citizen", area: "Madhapur", department: "Roads", priority: "High"
+  }, citizenCookie);
+  assert.equal(created.status, 201);
+  const complaint = await created.json();
+  assert.equal(complaint.history[0].actorEmail, "timeline-citizen@example.test");
+  assert.equal(complaint.history[0].actorUserId, 2);
+
+  const adminLogin = await authRequest(base, "/api/auth/login", {
+    email: "admin@example.test", password: "AdminPassword123"
+  });
+  const adminCookie = sessionCookie(adminLogin);
+  const updated = await authRequest(base, "/api/complaints/1000/status", {
+    status: "Assigned", remarks: "Team notified"
+  }, adminCookie, "PATCH");
+  assert.equal(updated.status, 200);
+  const history = (await updated.json()).history;
+  assert.equal(history.length, 2);
+  assert.equal(history[1].actorEmail, "admin@example.test");
+  assert.equal(history[1].actorUserId, 1);
+  assert.equal(history[1].remarks, "Team notified");
+});
+
 test("API migrates valid legacy JSON records into SQLite without losing history", async t => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "civicdesk-migration-"));
   const dataFile = path.join(directory, "civicdesk.sqlite");
@@ -246,7 +275,7 @@ test("API assigns unique increasing IDs to concurrent complaint submissions", as
 });
 
 
-test("SQLite schema upgrades from version 1 to version 5 without losing records", async t => {
+test("SQLite schema upgrades from version 1 to version 6 without losing records", async t => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "civicdesk-schema-migration-"));
   const dataFile = path.join(directory, "civicdesk.sqlite");
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
@@ -263,7 +292,10 @@ test("SQLite schema upgrades from version 1 to version 5 without losing records"
   try {
     const check = new DatabaseSync(dataFile);
     try {
-      assert.equal(check.prepare("PRAGMA user_version").get().user_version, 5);
+      assert.equal(check.prepare("PRAGMA user_version").get().user_version, 6);
+      const historyColumns = check.prepare("PRAGMA table_info(complaint_history)").all().map(column => column.name);
+      assert.ok(historyColumns.includes("actor_user_id"));
+      assert.ok(historyColumns.includes("actor_email"));
       const indexes = check.prepare("SELECT name FROM sqlite_master WHERE type = 'index'").all().map(row => row.name);
       assert.ok(indexes.includes("idx_complaints_status_priority"));
       assert.ok(indexes.includes("idx_complaints_area"));
