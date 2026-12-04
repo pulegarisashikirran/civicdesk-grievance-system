@@ -111,7 +111,7 @@ $body = @{ status = "Assigned"; remarks = "Assigned to Roads team" } | ConvertTo
 Invoke-RestMethod -Method Patch -Uri http://127.0.0.1:4174/api/complaints/1000/status -ContentType "application/json" -Body $body -WebSession $session
 ~~~
 
-Each successful transition appends a timestamped history entry.
+Each successful transition appends a timestamped history entry with the signed-in officer/admin's account identity. The initial Filed entry records the citizen/admin who submitted the complaint. Existing history is preserved; entries created before schema version 6 show no actor where that information was not previously stored.
 
 ## Validation and error responses
 
@@ -131,7 +131,7 @@ These measures are defense-in-depth for a local educational service, not a subst
 
 ## Database maintenance: migrations, backup and restore
 
-CivicDesk tracks its SQLite schema with `PRAGMA user_version`. New databases are created at schema version 1 and migrated transactionally through version 5: version 2 adds complaint indexes, version 3 adds users/sessions/citizen ownership, version 4 adds officer assignment, and version 5 adds administrator audit logs. Databases with a newer unsupported schema version are rejected rather than silently downgraded.
+CivicDesk tracks its SQLite schema with `PRAGMA user_version`. New databases are created at schema version 1 and migrated transactionally through version 6: version 2 adds complaint indexes, version 3 adds users/sessions/citizen ownership, version 4 adds officer assignment, version 5 adds administrator audit logs, and version 6 adds actor identity to complaint-history entries. Databases with a newer unsupported schema version are rejected rather than silently downgraded.
 
 Run maintenance commands from the repository root. Stop the API server before restoring:
 
