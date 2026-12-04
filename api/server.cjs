@@ -226,7 +226,7 @@ async function createApiServer(options = {}) {
       }
       if (request.method === "POST" && pathname === "/api/complaints") {
         const user = requireRole("citizen", "admin");
-        const item = await store.create(await readJson(request));
+        const item = await store.create(await readJson(request), user);
         if (user.role === "citizen") store.database.prepare("INSERT INTO complaint_owners (complaint_id,user_id) VALUES (?,?)").run(item.id, user.id);
         return sendJson(response, 201, item, { location: "/api/complaints/" + item.id });
       }
@@ -272,7 +272,7 @@ async function createApiServer(options = {}) {
             const assigned = store.database.prepare("SELECT assigned_to FROM complaints WHERE id=?").get(id);
             if (!assigned || assigned.assigned_to !== user.id) throw new StoreError(404, "Complaint not found.");
           }
-          const item = await store.updateStatus(id, await readJson(request));
+          const item = await store.updateStatus(id, await readJson(request), user);
           return sendJson(response, 200, item);
         }
       }
