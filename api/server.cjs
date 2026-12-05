@@ -3,6 +3,7 @@
 const http = require("node:http");
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const crypto = require("node:crypto");
 const { ComplaintStore, StoreError } = require("./store.cjs");
 const { AuthService, SESSION_MS } = require("./auth.cjs");
 
@@ -26,6 +27,17 @@ function sendJson(response, statusCode, payload, extraHeaders = {}) {
     ...extraHeaders
   });
   response.end(JSON.stringify(payload));
+}
+
+function formatApiError(error, requestId) {
+  const statusCode = error instanceof StoreError ? error.statusCode : 500;
+  return {
+    statusCode,
+    payload: {
+      error: statusCode >= 500 ? "Internal server error." : error.message,
+      requestId
+    }
+  };
 }
 
 function readJson(request) {
@@ -76,8 +88,13 @@ async function createApiServer(options = {}) {
     throw new TypeError("rateLimit.windowMs and rateLimit.max must be positive safe integers.");
   }
   const mutationBuckets = new Map();
+  const logError = typeof options.logger === "function"
+    ? options.logger
+    : error => process.stderr.write("[CivicDesk API] " + error.message + String.fromCharCode(10));
 
   const server = http.createServer({ maxHeaderSize: 8 * 1024 }, async (request, response) => {
+    const requestId = crypto.randomUUID();
+    response.setHeader("x-request-id", requestId);
     try {
       if (typeof request.url !== "string" || request.url.length > 2048) {
         throw new StoreError(414, "Request URL is too long.");
@@ -111,7 +128,15 @@ async function createApiServer(options = {}) {
       }
       const url = new URL(request.url, "http://127.0.0.1");
       const pathname = url.pathname;
-      const cookies = Object.fromEntries(String(request.headers.cookie || "").split(";").map(part => { const i = part.indexOf("="); return i < 0 ? ["", ""] : [part.slice(0,i).trim(), decodeURIComponent(part.slice(i+1).trim())]; }).filter(([key]) => key));
+      let cookies;
+      try {
+        cookies = Object.fromEntries(String(request.headers.cookie || "").split(";").map(part => {
+          const i = part.indexOf("=");
+          return i < 0 ? ["", ""] : [part.slice(0, i).trim(), decodeURIComponent(part.slice(i + 1).trim())];
+        }).filter(([key]) => key));
+      } catch {
+        throw new StoreError(400, "Cookie header is malformed.");
+      }
       const sessionToken = cookies.civicdesk_session || "";
       const currentUser = auth.authenticate(sessionToken);
       const requireUser = () => { if (options.authRequired === false) return { id: 0, role: "admin", email: "test-mode@localhost" }; if (!currentUser) throw new StoreError(401, "Please sign in to continue."); return currentUser; };
@@ -279,10 +304,15 @@ async function createApiServer(options = {}) {
 
       return sendJson(response, 404, { error: "API route not found." });
     } catch (error) {
-      const statusCode = error instanceof StoreError ? error.statusCode : 500;
-      return sendJson(response, statusCode, {
-        error: statusCode === 500 ? "Internal server error." : error.message
-      });
+      const formatted = formatApiError(error, requestId);
+      if (formatted.statusCode >= 500) {
+        try { logError({ requestId, error }); } catch { /* Logging must never crash request handling. */ }
+      }
+      if (response.headersSent) {
+        response.destroy();
+        return;
+      }
+      return sendJson(response, formatted.statusCode, formatted.payload);
     }
   });
 
@@ -338,4 +368,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createApiServer, installShutdownHandlers, MAX_BODY_BYTES };
+module.exports = { createApiServer, installShutdownHandlers, formatApiError, MAX_BODY_BYTES };
