@@ -170,6 +170,6 @@ test("dashboard remains usable at a narrow mobile viewport", async ({ page }) =>
     viewportWidth: document.documentElement.clientWidth,
     documentWidth: document.documentElement.scrollWidth
   }));
-  expect(layout.columns.trim().split(/\\s+/)).toHaveLength(1);
+  expect(layout.columns.trim().split(/\s+/)).toHaveLength(1);
   expect(layout.documentWidth).toBeLessThanOrEqual(layout.viewportWidth);
 });
