@@ -79,6 +79,30 @@ body:not(.dev) .bar.s,.bar.t{grid-template-columns:1fr auto}
 .sw input{appearance:none;-webkit-appearance:none;width:38px;height:22px;padding:0;border:0;border-radius:99px;background:rgba(255,255,255,.22);position:relative;cursor:pointer}
 .sw input:before{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
 .sw input:checked{background:var(--brand)}.sw input:checked:before{left:19px}
+
+@media(max-width:480px){
+  .in{padding-left:14px;padding-right:14px}
+  main{padding:18px 12px 56px;gap:14px}
+  .card{padding:16px;border-radius:13px}
+  .nav .in{height:auto;min-height:58px;gap:8px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
+  .nav .brand{margin-right:auto}
+  #apiState,.sw span{display:none}
+  .nav button{padding:9px 12px}
+  .hero{padding:36px 0 30px}
+  .lead{font-size:1rem}
+  .account-wrap{padding:0 12px}
+  .account-form{grid-template-columns:1fr}
+  .account-form button{grid-column:auto}
+  .stats-grid{gap:8px}
+  .stat{padding:11px}
+  .stat-label,.stat-foot{font-size:.72rem}
+  .stat-value{font-size:1.45rem}
+  .row>*{min-width:100%}
+  .quick button{min-height:42px}
+  th,td{padding:10px 11px}
+  button,.btn{min-height:42px}
+}
+@media(hover:none){tbody tr:hover{background:transparent}}
 </style>
 </head>
 <body>
