@@ -124,7 +124,9 @@ test("admin workspace creates staff, assigns complaints and records timeline act
   await page.locator("#nm").fill("Admin E2E Citizen");
   await page.locator("#ar").fill("Browser Test Area");
   await page.locator("#dp").selectOption({ label: "Water Supply" });
-  await page.locator("#pr").selectOption("2");
+  // Use Urgent priority so this test complaint is ahead of the High-priority
+  // complaint created by the preceding citizen API test.
+  await page.locator("#pr").selectOption("0");
   await page.locator("#bFile").click();
   await expect(page.locator("#rows")).toContainText("Admin E2E Citizen");
 
