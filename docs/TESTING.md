@@ -1,6 +1,6 @@
 # Testing and Continuous Integration
 
-CivicDesk uses four automated test suites. Run the C, JavaScript and REST API suites for fast feedback, then use Playwright to exercise the browser interface in Chromium.
+CivicDesk uses three local test commands covering the C suite, combined browser JavaScript/API tests, and Playwright browser end-to-end tests. The latest user-verified local run reported 39 C tests, 51 JavaScript/API tests and 5 E2E tests passing (95 total); counts can change as tests are added.
 
 ## Test layers
 
@@ -55,13 +55,15 @@ The API stores its data in the ignored SQLite database `api/data/civicdesk.sqlit
 Install the test dependency and Chromium once:
 
 ```powershell
-npm.cmd install --no-save @playwright/test
+npm.cmd install
 npx.cmd playwright install chromium
 ```
 
 Run the browser suite:
 
 ```powershell
+npm.cmd run test:e2e
+# Or run Playwright directly:
 npx.cmd playwright test
 ```
 
