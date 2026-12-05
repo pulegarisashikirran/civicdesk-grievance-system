@@ -1,5 +1,6 @@
 "use strict";
 
+const { EventEmitter } = require("node:events");
 const http = require("node:http");
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -7,7 +8,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
-const { createApiServer } = require("../api/server.cjs");
+const { createApiServer, installShutdownHandlers } = require("../api/server.cjs");
 const { ComplaintStore } = require("../api/store.cjs");
 const { createBackup, restoreBackup, inspectDatabase } = require("../api/maintenance.cjs");
 
@@ -638,4 +639,35 @@ test("admin audit logs record account and complaint assignment changes and stay 
   assert.equal(JSON.stringify(logs).includes("AuditOfficer123"), false);
   assert.equal((await fetch(base + "/api/audit-logs", { headers: { cookie: citizenCookie } })).status, 403);
   assert.equal((await fetch(base + "/api/audit-logs")).status, 401);
+});
+
+
+test("shutdown signals close the listener once and report a clean shutdown", async () => {
+  const processLike = new EventEmitter();
+  let output = "";
+  let errors = "";
+  processLike.stdout = { write: value => { output += value; } };
+  processLike.stderr = { write: value => { errors += value; } };
+  let closeCalls = 0;
+  let idleCloseCalls = 0;
+  const server = {
+    close(callback) {
+      closeCalls += 1;
+      callback(null);
+    },
+    closeIdleConnections() {
+      idleCloseCalls += 1;
+    }
+  };
+
+  installShutdownHandlers(server, processLike);
+  processLike.emit("SIGINT");
+  processLike.emit("SIGTERM");
+
+  assert.equal(closeCalls, 1);
+  assert.equal(idleCloseCalls, 1);
+  assert.match(output, /Received SIGINT; shutting down CivicDesk/);
+  assert.match(output, /CivicDesk stopped cleanly/);
+  assert.equal(errors, "");
+  assert.equal(processLike.exitCode, undefined);
 });
