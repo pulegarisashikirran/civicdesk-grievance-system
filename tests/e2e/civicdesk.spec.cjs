@@ -138,10 +138,17 @@ test("admin workspace creates staff, assigns complaints and records timeline act
   await page.locator('.admin-assign[data-complaint-id="' + complaintId + '"]').click();
   await expect(page.locator("#adminNote")).toContainText("assigned successfully");
 
-  await page.locator("#bNext").click();
-  await expect(page.locator("#cid")).toHaveValue(complaintId);
-  await page.locator("#to").selectOption("2");
-  await page.locator("#bUpd").click();
+  await expect(page.locator("#bNext")).toBeDisabled();
+
+  const assigned = await page.request.patch("/api/complaints/" + complaintId + "/status", {
+    data: { status: "Assigned", remarks: "Assigned to Water Supply department" }
+  });
+  expect(assigned.ok()).toBeTruthy();
+
+  const inProgress = await page.request.patch("/api/complaints/" + complaintId + "/status", {
+    data: { status: "In Progress", remarks: "Work started" }
+  });
+  expect(inProgress.ok()).toBeTruthy();
 
   const response = await page.request.get("/api/complaints/" + complaintId);
   expect(response.ok()).toBeTruthy();
