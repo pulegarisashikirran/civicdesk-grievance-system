@@ -139,11 +139,11 @@ test("admin workspace creates staff, assigns complaints and records timeline act
   await expect(page.locator("#adminNote")).toContainText("assigned successfully");
 
   await page.locator("#bNext").click();
-  await expect(page.locator("#toast")).toContainText("API assigned complaint " + complaintId);
+  await expect(page.locator("#msg")).toContainText("API assigned complaint " + complaintId);
   await page.locator("#to").selectOption("2");
   await page.locator("#rm").fill("Work started");
   await page.locator("#bUpd").click();
-  await expect(page.locator("#toast")).toContainText("API status updated to In Progress");
+  await expect(page.locator("#msg")).toContainText("API status updated to In Progress");
 
   const response = await page.request.get("/api/complaints/" + complaintId);
   expect(response.ok()).toBeTruthy();
