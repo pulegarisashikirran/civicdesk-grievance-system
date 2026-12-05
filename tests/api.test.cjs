@@ -201,6 +201,31 @@ test("API server serves the browser dashboard from the same origin", async t => 
 });
 
 
+test("SQLite migrations create indexes for complaint, ownership, session and audit queries", async t => {
+  const { dataFile } = await startTestServer(t);
+  const database = new DatabaseSync(dataFile);
+  try {
+    const indexes = new Set(database.prepare(
+      "SELECT name FROM sqlite_master WHERE type='index'"
+    ).all().map(row => row.name));
+    for (const name of [
+      "idx_complaints_status_priority",
+      "idx_complaints_area",
+      "idx_sessions_expiry",
+      "idx_complaint_owners_user",
+      "idx_complaints_assigned_to",
+      "idx_audit_logs_created_at"
+    ]) assert.ok(indexes.has(name), "missing expected index: " + name);
+
+    const assignmentPlan = database.prepare(
+      "EXPLAIN QUERY PLAN SELECT * FROM complaints WHERE assigned_to=?"
+    ).all(1).map(row => row.detail).join(" ");
+    assert.match(assignmentPlan, /idx_complaints_assigned_to/);
+  } finally {
+    database.close();
+  }
+});
+
 test("API stores complaints and status history in SQLite tables", async t => {
   const { base, dataFile } = await startTestServer(t);
   await createComplaint(base);
