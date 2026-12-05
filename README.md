@@ -43,9 +43,9 @@ The C99 console application is the original data-structures implementation. The 
 * 12 pre-loaded sample complaints (some already in progress or resolved) so every feature can be demonstrated immediately.
 * Save and load: all complaints, with their full status history, can be written to a plain text file and loaded back, so data survives closing the program.
 * Optional REST API (`api/server.cjs`): health check, complaint creation/list/detail, sequential status updates, request validation and transactional SQLite storage with versioned schema migrations and backup/recovery, using Node.js built-in modules only.
-* 39 automated C tests, 19 browser JavaScript tests and 24 REST API tests cover data structures, algorithms, API validation, persistence and system rules.
+* 39 automated C tests and 51 combined browser JavaScript/API tests cover data structures, algorithms, API validation, persistence, authentication, authorization, security and system rules.
 * SQLite schema migrations are versioned and transactional; a maintenance CLI creates validated backups and restores them with a pre-restore safety copy.
-* 3 Playwright browser end-to-end tests exercise complaint filing, priority processing, status updates, undo, dashboard metrics, browser persistence, CivicDesk file import/export, and dashboard-to-API persistence.
+* 5 Playwright browser end-to-end tests exercise complaint filing, priority processing, status updates, undo, dashboard metrics, browser persistence, CivicDesk file import/export, authenticated role workflows, admin staff assignment, audit logging, timeline attribution and a narrow mobile viewport.
 * Complete memory clean-up on exit: every node and complaint is freed; GitHub Actions runs the C test suite with AddressSanitizer and UndefinedBehaviorSanitizer.
 
 ## Data Structures & Algorithms — Topics Used, Locations & Logic
