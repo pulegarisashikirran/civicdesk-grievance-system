@@ -293,6 +293,28 @@ async function createApiServer(options = {}) {
   return server;
 }
 
+function installShutdownHandlers(server, processLike = process) {
+  let shuttingDown = false;
+  const shutdown = signal => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    processLike.stdout.write("\\nReceived " + signal + "; shutting down CivicDesk...\\n");
+    server.close(error => {
+      if (error) {
+        processLike.stderr.write("CivicDesk shutdown failed: " + error.message + "\\n");
+        processLike.exitCode = 1;
+        return;
+      }
+      processLike.stdout.write("CivicDesk stopped cleanly.\\n");
+    });
+    // Stop idle keep-alive sockets immediately while active requests finish.
+    if (typeof server.closeIdleConnections === "function") server.closeIdleConnections();
+  };
+  processLike.on("SIGINT", () => shutdown("SIGINT"));
+  processLike.on("SIGTERM", () => shutdown("SIGTERM"));
+  return shutdown;
+}
+
 async function start() {
   const port = Number(process.env.PORT || 4174);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -303,6 +325,7 @@ async function start() {
     : null;
   if (!bootstrapAdmin) throw new Error("Set CIVICDESK_ADMIN_EMAIL and CIVICDESK_ADMIN_PASSWORD before starting CivicDesk.");
   const server = await createApiServer({ bootstrapAdmin });
+  installShutdownHandlers(server);
   server.listen(port, "127.0.0.1", () => {
     process.stdout.write("CivicDesk API listening at http://127.0.0.1:" + port + "\n");
   });
@@ -315,4 +338,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createApiServer, MAX_BODY_BYTES };
+module.exports = { createApiServer, installShutdownHandlers, MAX_BODY_BYTES };
