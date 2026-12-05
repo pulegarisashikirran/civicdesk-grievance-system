@@ -1,6 +1,6 @@
 # CivicDesk — Portfolio and Interview Guide
 
-Use this page as a source for your resume, GitHub profile, project demonstrations and technical interviews. Keep claims aligned with the code in this repository.
+Use this page as a source for your resume, GitHub profile, project demonstrations and technical interviews. Keep claims aligned with the code in this repository. For application wording and a recruiter message template, see the [Internship Application Pack](INTERNSHIP_APPLICATION.md).
 
 ## 30-second project explanation
 
