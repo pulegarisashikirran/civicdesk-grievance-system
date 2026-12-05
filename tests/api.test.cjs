@@ -1,6 +1,7 @@
 "use strict";
 
 const { EventEmitter } = require("node:events");
+const { spawnSync } = require("node:child_process");
 const http = require("node:http");
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -670,4 +671,35 @@ test("shutdown signals close the listener once and report a clean shutdown", asy
   assert.match(output, /CivicDesk stopped cleanly/);
   assert.equal(errors, "");
   assert.equal(processLike.exitCode, undefined);
+});
+
+
+test("maintenance CLI verifies valid backups and rejects invalid database files", async t => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "civicdesk-verify-cli-"));
+  const dataFile = path.join(directory, "civicdesk.sqlite");
+  const invalidFile = path.join(directory, "invalid.sqlite");
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+
+  const store = await ComplaintStore.open(dataFile);
+  store.create({ name: "Verify Citizen", area: "Madhapur", department: "Roads", priority: "High" });
+  store.close();
+
+  const valid = spawnSync(process.execPath, [
+    path.join(__dirname, "..", "api", "maintenance.cjs"),
+    "verify",
+    dataFile
+  ], { encoding: "utf8" });
+  assert.equal(valid.status, 0, valid.stderr);
+  assert.match(valid.stdout, /Database verified:/);
+  assert.match(valid.stdout, /Schema version: 6/);
+  assert.match(valid.stdout, /Integrity: ok/);
+
+  await fs.writeFile(invalidFile, "not a SQLite database");
+  const invalid = spawnSync(process.execPath, [
+    path.join(__dirname, "..", "api", "maintenance.cjs"),
+    "verify",
+    invalidFile
+  ], { encoding: "utf8" });
+  assert.equal(invalid.status, 1);
+  assert.match(invalid.stderr, /Database maintenance failed:/);
 });
