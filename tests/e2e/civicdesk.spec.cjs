@@ -126,9 +126,10 @@ test("admin workspace creates staff, assigns complaints and records timeline act
   await page.locator("#dp").selectOption({ label: "Water Supply" });
   await page.locator("#pr").selectOption("2");
   await page.locator("#bFile").click();
+  await expect(page.locator("#rows")).toContainText("Admin E2E Citizen");
 
   const complaintId = await page.locator("#cid").inputValue();
-  expect(complaintId).toMatch(/^\\d{4,}$/);
+  expect(complaintId).toMatch(/^\d{4,}$/);
   await page.locator("#adminRefresh").click();
   await expect(page.locator("#adminAssignments")).toContainText(complaintId);
 
