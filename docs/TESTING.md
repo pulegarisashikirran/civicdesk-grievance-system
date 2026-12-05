@@ -9,9 +9,9 @@ CivicDesk uses four automated test suites. Run the C, JavaScript and REST API su
 | C | `test_civicdesk.c` | Data structures, priority behavior, AVL rotations and randomized AVL and sorting stress checks, a 10,000-complaint system integration stress test, queue reuse after draining and oversized-file rejection, search/sort logic, undo, validation and file persistence |
 | Browser JavaScript | `tests/civicdesk.test.cjs` | Browser-side structures and algorithms, dashboard metrics, validation and accessibility helpers |
 | REST API | `tests/api.test.cjs` | HTTP routes, input validation, status lifecycle, SQLite schema and persistence, legacy JSON migration, schema-version upgrades, SQLite backup/restore, origin/Host protections, write rate limiting, strict field validation, registration/login/logout, password hashing, session revocation, citizen ownership, officer assignment boundaries, admin assignment controls, concurrent ID allocation, malformed and oversized requests |
-| Browser end-to-end | `tests/e2e/civicdesk.spec.cjs` | Real dashboard workflows, metric changes, refresh persistence, import/export, and authenticated citizen registration, role-aware dashboard controls and dashboard-to-REST-API persistence |
+| Browser end-to-end | `tests/e2e/civicdesk.spec.cjs` | Real dashboard workflows, metric changes, refresh persistence, import/export, authenticated citizen registration, role-aware dashboard controls, admin staff assignment and audit workflows, complaint actor attribution, dashboard-to-REST-API persistence, and a narrow mobile viewport |
 
-The current repository documents **39 C tests, 19 browser JavaScript tests, 24 REST API tests and 3 Playwright end-to-end scenarios (85 total)**. CI runs the suites on pushes and pull requests.
+CI runs all test layers on pushes and pull requests. The suite is extended as reliability and browser scenarios are added; use the commands below to get the exact current counts for the checked-out revision.
 
 ## C tests (Windows PowerShell)
 
@@ -27,6 +27,8 @@ gcc -std=c99 -Wall -Wextra -pedantic -O2 -o test_civicdesk.exe test_civicdesk.c 
 Node.js 22.5 or newer is required for the built-in `node:sqlite` module:
 
 ```powershell
+npm.cmd test
+# Equivalent direct command:
 node --test tests/civicdesk.test.cjs tests/api.test.cjs
 ```
 
@@ -35,10 +37,12 @@ node --test tests/civicdesk.test.cjs tests/api.test.cjs
 From the repository root, run this in a separate PowerShell window:
 
 ```powershell
+$env:CIVICDESK_ADMIN_EMAIL = "admin@example.test"
+$env:CIVICDESK_ADMIN_PASSWORD = "Use-A-Unique-Password-123"
 node api/server.cjs
 ```
 
-The local service listens at `http://127.0.0.1:4174`. Quick health check:
+The local service listens at `http://127.0.0.1:4174`. It uses SQLite and requires the initial administrator environment variables above. Quick health check:
 
 ```powershell
 Invoke-RestMethod http://127.0.0.1:4174/api/health
@@ -61,7 +65,7 @@ Run the browser suite:
 npx.cmd playwright test
 ```
 
-The `.cmd` launchers work around PowerShell environments that block the `.ps1` wrappers. They do not require changing the machine's execution policy.
+Install project dependencies once with `npm.cmd install`; this installs the Playwright test runner declared in `package.json`. The `.cmd` launchers work around PowerShell environments that block the `.ps1` wrappers. They do not require changing the machine's execution policy.
 
 On macOS/Linux or in a shell where the standard npm launchers are available, use `npm` and `npx` instead.
 
