@@ -153,3 +153,21 @@ Backups use SQLite `VACUUM INTO` to create a consistent standalone database. Res
 The API stores complaints and assignments in SQLite tables: `complaints`, `complaint_history`, `app_metadata`, `users`, `user_sessions` and `complaint_owners`. Primary keys, check constraints and a foreign key protect the record structure. Complaint creation and status changes use database transactions, so the complaint row and its history entry are committed together. Existing JSON data is migrated once when the SQLite database is first created. Its records remain independent from the C CIVICDESK 1 file and browser localStorage. The locally served dashboard restores authenticated sessions, limits visible controls by role and can read/mutate records within the signed-in user's permissions; the hosted GitHub Pages dashboard continues to use browser localStorage.
 
 This is a local educational API, bound to 127.0.0.1. Authentication and role authorization are implemented, but the service is not a production-grade citizen-data system and has no TLS/network deployment configuration. Do not expose it publicly or submit real personal information. The API is integrated with the locally served browser dashboard; the C executable remains independent.
+
+
+## Database maintenance
+
+Run maintenance commands from the repository root. Stop the API server before restoring a backup.
+
+```powershell
+# Create a timestamped backup in api/data/backups
+node api/maintenance.cjs backup
+
+# Verify a database or backup file without changing it
+node api/maintenance.cjs verify "api/data/backups/civicdesk-backup.sqlite"
+
+# Restore a verified backup (API server must be stopped)
+node api/maintenance.cjs restore "api/data/backups/civicdesk-backup.sqlite"
+```
+
+The `verify` command runs SQLite's integrity check, validates the supported schema version, checks for required CivicDesk tables, and checks foreign-key consistency. It does not modify the database.
