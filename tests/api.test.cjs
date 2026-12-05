@@ -9,7 +9,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { DatabaseSync } = require("node:sqlite");
-const { createApiServer, installShutdownHandlers } = require("../api/server.cjs");
+const { createApiServer, installShutdownHandlers, formatApiError } = require("../api/server.cjs");
 const { ComplaintStore } = require("../api/store.cjs");
 const { createBackup, restoreBackup, inspectDatabase } = require("../api/maintenance.cjs");
 
@@ -42,6 +42,30 @@ async function createComplaint(base, overrides = {}) {
     })
   });
 }
+
+test("API errors include request IDs and never expose unexpected error details", async t => {
+  const { base } = await startTestServer(t);
+  const malformedCookie = await fetch(base + "/api/health", {
+    headers: { cookie: "civicdesk_session=%E0%A4%A" }
+  });
+  assert.equal(malformedCookie.status, 400);
+  const body = await malformedCookie.json();
+  assert.equal(body.error, "Cookie header is malformed.");
+  assert.match(body.requestId, /^[0-9a-f-]{36}$/i);
+  assert.equal(malformedCookie.headers.get("x-request-id"), body.requestId);
+
+  const internal = formatApiError(new Error("SQLITE_CORRUPT: /private/path/civicdesk.sqlite"), "request-123");
+  assert.equal(internal.statusCode, 500);
+  assert.deepEqual(internal.payload, {
+    error: "Internal server error.",
+    requestId: "request-123"
+  });
+  assert.doesNotMatch(JSON.stringify(internal.payload), /SQLITE_CORRUPT|private|civicdesk\.sqlite/);
+
+  const healthy = await fetch(base + "/api/health");
+  assert.equal(healthy.status, 200);
+  assert.ok(healthy.headers.get("x-request-id"));
+});
 
 test("API health endpoint reports that the service is ready", async t => {
   const { base } = await startTestServer(t);
