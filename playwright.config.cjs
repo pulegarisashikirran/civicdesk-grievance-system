@@ -2,7 +2,10 @@ const { defineConfig } = require("@playwright/test");
 
 module.exports = defineConfig({
   testDir: "./tests/e2e",
-  fullyParallel: true,
+  // API-backed E2E scenarios share one isolated server/database. Run serially
+  // so one scenario cannot process or mutate another scenario's complaints.
+  fullyParallel: false,
+  workers: 1,
   reporter: "list",
   timeout: 30000,
   use: {
