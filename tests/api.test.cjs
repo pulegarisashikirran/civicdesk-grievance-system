@@ -674,6 +674,52 @@ test("shutdown signals close the listener once and report a clean shutdown", asy
 });
 
 
+test("maintenance CLI restores a backup to an isolated database and preserves the previous file", async t => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "civicdesk-restore-cli-"));
+  const sourceFile = path.join(directory, "source.sqlite");
+  const targetFile = path.join(directory, "target.sqlite");
+  const backupFile = path.join(directory, "backup.sqlite");
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+
+  const source = await ComplaintStore.open(sourceFile);
+  source.create({ name: "Recovered Citizen", area: "Madhapur", department: "Roads", priority: "Urgent" });
+  source.close();
+  await createBackup(sourceFile, backupFile);
+
+  const target = await ComplaintStore.open(targetFile);
+  target.create({ name: "Existing Citizen", area: "Gachibowli", department: "Water Supply", priority: "Normal" });
+  target.create({ name: "Second Existing", area: "Kondapur", department: "Sanitation", priority: "High" });
+  target.close();
+
+  const restored = spawnSync(process.execPath, [
+    path.join(__dirname, "..", "api", "maintenance.cjs"),
+    "restore",
+    backupFile
+  ], {
+    encoding: "utf8",
+    env: { ...process.env, CIVICDESK_API_DATA: targetFile }
+  });
+  assert.equal(restored.status, 0, restored.stderr);
+  assert.match(restored.stdout, /Database restored:/);
+  const safetyMatch = restored.stdout.match(/Previous database preserved at: (.+)/);
+  assert.ok(safetyMatch, restored.stdout);
+
+  const recovered = await ComplaintStore.open(targetFile);
+  try {
+    assert.equal(recovered.list().length, 1);
+    assert.equal(recovered.find(1000).name, "Recovered Citizen");
+  } finally {
+    recovered.close();
+  }
+
+  const safety = new DatabaseSync(safetyMatch[1]);
+  try {
+    assert.equal(safety.prepare("SELECT COUNT(*) AS count FROM complaints").get().count, 2);
+  } finally {
+    safety.close();
+  }
+});
+
 test("maintenance CLI verifies valid backups and rejects invalid database files", async t => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "civicdesk-verify-cli-"));
   const dataFile = path.join(directory, "civicdesk.sqlite");
