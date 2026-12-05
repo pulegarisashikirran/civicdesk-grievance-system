@@ -16,7 +16,7 @@ CivicDesk models how public-service complaints can be registered, prioritised, t
 | Optional API backend | Node.js built-in HTTP server and SQLite storage |
 | Data structures | Linked lists, FIFO queues, stack and AVL tree |
 | Algorithms | Linear search, binary search and five sorting algorithms |
-| Automated verification | 85 tests: 39 C, 19 browser-core JavaScript, 24 API and 3 Playwright end-to-end tests |
+| Automated verification | C, browser JavaScript, API and Playwright end-to-end suites |
 | CI | GitHub Actions, including AddressSanitizer and UndefinedBehaviorSanitizer |
 | Project scope | Educational, single-user demonstration; not connected to a government system |
 
@@ -24,7 +24,7 @@ CivicDesk models how public-service complaints can be registered, prioritised, t
 
 **[▶ Open the live browser demo](https://pulegarisashikirran.github.io/civicdesk-grievance-system/)** · [Browse source code](https://github.com/pulegarisashikirran/civicdesk-grievance-system/tree/civicdesk-reliability-upgrades) · [View development commits](https://github.com/pulegarisashikirran/civicdesk-grievance-system/commits/civicdesk-reliability-upgrades/)
 
-**Technical guides:** [Architecture and data flow](docs/ARCHITECTURE.md) · [REST API reference](docs/API.md) · [Testing and CI](docs/TESTING.md) · [Performance and scalability](docs/PERFORMANCE.md) · [Resume and interview guide](docs/PORTFOLIO.md)
+**Technical guides:** [Architecture and data flow](docs/ARCHITECTURE.md) · [REST API reference](docs/API.md) · [Testing and CI](docs/TESTING.md) · [Deployment guide](docs/DEPLOYMENT.md) · [Release checklist](docs/RELEASE_CHECKLIST.md) · [Performance and scalability](docs/PERFORMANCE.md) · [Resume and interview guide](docs/PORTFOLIO.md)
 
 The C99 console application is the original data-structures implementation. The JavaScript browser demo uses localStorage when opened from GitHub Pages or browser-storage mode. For local full-stack development, the Node.js API also serves the dashboard at `http://127.0.0.1:4174/`; selecting **Connect API** switches dashboard data operations to the REST backend. The C executable remains independent. All sample names, areas and complaints are fictional. No data is sent to a real government system.
 
@@ -489,3 +489,8 @@ npx.cmd playwright test
 ```
 
 The suite checks the main citizen/officer workflow, dashboard metric updates, persistence after refresh, and importing/exporting the shared `CIVICDESK 1` data format. GitHub Actions runs these browser tests separately from the C and JavaScript unit-test jobs.
+
+
+## Node.js development commands
+
+Node.js 22.5 or newer is required for the local SQLite API. Install the development dependency once with `npm install`, then run the JavaScript and API suite with `npm test`, or the browser suite with `npm run test:e2e`. Run both with `npm run test:all`. The standalone C test suite is built and run using the commands above. See [Deployment](docs/DEPLOYMENT.md) for local setup and the important restriction that the API must not be exposed publicly.
