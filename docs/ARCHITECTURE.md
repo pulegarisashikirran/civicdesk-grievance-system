@@ -27,6 +27,47 @@ flowchart TD
   MAINT[Backup / verify / restore CLI] --> DB
 ```
 
+## C data-structure workflow
+
+The C application keeps the responsibilities of its core structures separate:
+
+```mermaid
+flowchart TD
+  INPUT[Register complaint] --> VALIDATE[Validate fields and ID]
+  VALIDATE --> STORE[Store complaint record]
+  STORE --> PRIORITY{Priority}
+  PRIORITY -->|Urgent| UQ[Urgent FIFO queue]
+  PRIORITY -->|High| HQ[High FIFO queue]
+  PRIORITY -->|Normal| NQ[Normal FIFO queue]
+  UQ --> PROCESS[Process highest non-empty queue]
+  HQ --> PROCESS
+  NQ --> PROCESS
+  PROCESS --> HISTORY[Append status to linked-list history]
+  HISTORY --> UNDO[Push prior state to undo stack]
+  STORE --> AVL[Insert ID into AVL tree]
+  AVL --> SEARCH[Search / sorted traversal]
+  STORE --> SAVE[Validated text-file save/load]
+```
+
+The queue manager controls priority selection; each individual queue preserves arrival order. The AVL tree indexes complaint IDs, while the per-complaint linked list preserves chronological status events. The undo stack records the latest reversible update.
+
+## Full-stack role and data flow
+
+```mermaid
+flowchart LR
+  CITIZEN[Citizen] --> DASH[Browser dashboard]
+  OFFICER[Officer] --> DASH
+  ADMIN[Administrator] --> DASH
+  DASH -->|same-origin request + session cookie| API[Node.js API]
+  API --> AUTH[Authenticate and authorize]
+  AUTH --> ROUTE[Validate route and role permissions]
+  ROUTE --> DB[(SQLite)]
+  ROUTE --> AUDIT[Admin audit events]
+  AUDIT --> DB
+```
+
+The browser sends requests to the same-origin local API. The server authenticates the session, enforces role and ownership boundaries, validates input and persists permitted changes. Administrative account and assignment operations also create audit events.
+
 ## Request lifecycle
 
 1. Browser sends a same-origin request.
