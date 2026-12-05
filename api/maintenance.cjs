@@ -139,6 +139,16 @@ async function main(args) {
     return;
   }
 
+  if (command === "verify" && file) {
+    const result = inspectDatabase(file);
+    process.stdout.write(
+      "Database verified: " + path.resolve(file) + "\n" +
+      "Schema version: " + result.schemaVersion + "\n" +
+      "Integrity: " + result.integrity + "\n"
+    );
+    return;
+  }
+
   if (command === "restore" && file) {
     process.stdout.write("Restore requires the CivicDesk API server to be stopped.\n");
     const result = await restoreBackup(file, database);
@@ -149,6 +159,7 @@ async function main(args) {
 
   process.stderr.write(
     "Usage:\n  node api/maintenance.cjs backup [destination.sqlite]\n" +
+    "  node api/maintenance.cjs verify <database-or-backup.sqlite>\n" +
     "  node api/maintenance.cjs restore <backup.sqlite>\n"
   );
   process.exitCode = 1;
