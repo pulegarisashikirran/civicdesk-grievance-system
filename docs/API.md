@@ -120,8 +120,10 @@ Each successful transition appends a timestamped history entry with the signed-i
 - Remarks are optional and limited to 63 characters.
 - JSON request bodies are limited to 16 KB.
 - Invalid JSON returns 400; unsupported content type returns 415; oversized requests return 413.
-- Missing complaints return 404; invalid status transitions return 409.
-- The service returns JSON error objects, for example: { "error": "Complaint not found." }. Cross-origin requests are rejected with 403, untrusted Host headers with 421, and excess write requests with 429 and a `Retry-After` header.
+- Malformed cookie encoding returns 400. Missing complaints return 404; invalid status transitions return 409.
+- Every response includes an `X-Request-Id` header. Error JSON includes the same `requestId` value so a report can be matched to server diagnostics.
+- Unexpected failures return only `Internal server error.`; implementation details, SQL errors, stack traces and filesystem paths are not sent to the client. Detailed unexpected errors are written to the server's standard error stream with the request ID.
+- The service returns JSON error objects, for example: { "error": "Complaint not found.", "requestId": "..." }. Cross-origin requests are rejected with 403, untrusted Host headers with 421, and excess write requests with 429 and a `Retry-After` header.
 
 ## API security and request protections
 
@@ -171,3 +173,11 @@ node api/maintenance.cjs restore "api/data/backups/civicdesk-backup.sqlite"
 ```
 
 The `verify` command runs SQLite's integrity check, validates the supported schema version, checks for required CivicDesk tables, and checks foreign-key consistency. It does not modify the database.
+
+
+## Related engineering documentation
+
+- [Architecture and data model](ARCHITECTURE.md)
+- [Local run and deployment boundaries](DEPLOYMENT.md)
+- [Release acceptance checklist](RELEASE_CHECKLIST.md)
+
