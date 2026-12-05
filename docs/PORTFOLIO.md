@@ -4,7 +4,7 @@ Use this page as a source for your resume, GitHub profile, project demonstration
 
 ## 30-second project explanation
 
-CivicDesk is a data-structures-based public grievance management demonstration. The C99 console application registers complaints, places them into priority-based FIFO queues, tracks status history, indexes complaint IDs with an AVL tree, supports searching and sorting, and saves/loads records. A JavaScript browser dashboard supports browser-local storage or an optional connection to a Node.js REST API. The API exposes complaint creation, listing, lookup and status transitions with SQLite persistence.
+CivicDesk is a data-structures-based public grievance management demonstration. The C99 console application registers complaints, places them into priority-based FIFO queues, tracks status history, indexes complaint IDs with an AVL tree, supports searching and sorting, and saves/loads records. A JavaScript browser dashboard supports browser-local storage or an optional connection to a Node.js REST API. The API provides SQLite persistence, versioned migrations, backup/restore verification, password-hashed authentication, secure sessions, citizen ownership, officer assignment, admin user management, audit logs, request correlation IDs and protected error handling.
 
 It is an educational project: the browser dashboard can use the local API when explicitly connected, while the C console remains independent. It does not connect to a government system.
 
@@ -16,7 +16,7 @@ It is an educational project: the browser dashboard can use the local API when e
 - Implemented complaint processing, validation, save/load persistence, linear and binary search, and five sorting algorithms (bubble, selection, insertion, merge and quick sort).
 - Created a JavaScript dashboard with complaint filing, status updates, search/sort, summary metrics and import/export, supporting browser localStorage or optional REST API mode.
 - Added an optional Node.js REST API with validated complaint endpoints, sequential status transitions and transactional SQLite storage, versioned schema migrations, validated backup/restore and one-time migration from the previous JSON data file; the browser can connect to it while the C console remains independent.
-- Added 85 automated checks: 39 C tests, 19 browser JavaScript tests, 24 API tests and 3 Playwright end-to-end scenarios; configured GitHub Actions for build, tests, browser/API integration and sanitizer checks.
+- Added automated verification across 39 C tests, 51 combined browser JavaScript/API tests and 5 Playwright end-to-end scenarios; configured GitHub Actions for build, API/browser integration, AddressSanitizer and UndefinedBehaviorSanitizer checks.
 
 **Tip:** Keep only the bullets that fit your resume and that you can confidently explain. Add the repository and live demo links beside the project title.
 
@@ -93,7 +93,7 @@ No. It is a separate JavaScript companion with its own browser state and localSt
 - No public deployment or government-system integration.
 - Browser data is local to the browser; it is not synchronized with the C application.
 - The project uses sample data and is not intended for real citizens' personal information.
-- A future full-stack version could add a documented API, authentication, role-based access, deployment and integration tests.
+- A future iteration could add a production deployment architecture after independent security review, managed database migration, operational monitoring, privacy controls and load testing.
 
 ## Before an interview
 
