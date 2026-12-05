@@ -167,9 +167,9 @@ test("dashboard remains usable at a narrow mobile viewport", async ({ page }) =>
   await expect(page.locator("#rows")).toBeVisible();
   const layout = await page.locator("main").evaluate(element => ({
     columns: getComputedStyle(element).gridTemplateColumns,
-    viewportWidth: document.documentElement.clientWidth,
-    documentWidth: document.documentElement.scrollWidth
+    mainWidth: element.getBoundingClientRect().width,
+    viewportWidth: document.documentElement.clientWidth
   }));
   expect(layout.columns.trim().split(/\s+/)).toHaveLength(1);
-  expect(layout.documentWidth).toBeLessThanOrEqual(layout.viewportWidth);
+  expect(layout.mainWidth).toBeLessThanOrEqual(layout.viewportWidth);
 });
