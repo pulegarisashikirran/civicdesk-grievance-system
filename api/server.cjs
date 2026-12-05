@@ -298,14 +298,14 @@ function installShutdownHandlers(server, processLike = process) {
   const shutdown = signal => {
     if (shuttingDown) return;
     shuttingDown = true;
-    processLike.stdout.write("\\nReceived " + signal + "; shutting down CivicDesk...\\n");
+    processLike.stdout.write("\nReceived " + signal + "; shutting down CivicDesk...\n");
     server.close(error => {
       if (error) {
-        processLike.stderr.write("CivicDesk shutdown failed: " + error.message + "\\n");
+        processLike.stderr.write("CivicDesk shutdown failed: " + error.message + "\n");
         processLike.exitCode = 1;
         return;
       }
-      processLike.stdout.write("CivicDesk stopped cleanly.\\n");
+      processLike.stdout.write("CivicDesk stopped cleanly.\n");
     });
     // Stop idle keep-alive sockets immediately while active requests finish.
     if (typeof server.closeIdleConnections === "function") server.closeIdleConnections();
