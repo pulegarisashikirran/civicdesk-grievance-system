@@ -90,7 +90,7 @@ async function createApiServer(options = {}) {
   const mutationBuckets = new Map();
   const logError = typeof options.logger === "function"
     ? options.logger
-    : error => process.stderr.write("[CivicDesk API] " + error.message + String.fromCharCode(10));
+    : entry => process.stderr.write("[CivicDesk API] " + entry.requestId + " " + (entry.error.stack || entry.error.message) + String.fromCharCode(10));
 
   const server = http.createServer({ maxHeaderSize: 8 * 1024 }, async (request, response) => {
     const requestId = crypto.randomUUID();
